@@ -1,10 +1,10 @@
 {
   "format": "prompter-set/1",
-  "exportedAt": "2026-12-19T10:35:24.099Z",
+  "exportedAt": "2026-12-20T10:41:13.412Z",
   "show": {
-    "name": "The Christmas Show (2026)",
-    "date": "2026-12-11",
-    "venue": "Church Street Venue"
+    "name": "LTW-Giving Machine",
+    "date": "2026-12-19",
+    "venue": "Grapevine"
   },
   "songs": [
     {
@@ -56,6 +56,15 @@
       "capo": 0,
       "note": "SDWF arrangement — jazz version [Secular]",
       "chart": "SDWF arrangement   ·   Key D   ·   84 BPM\n\n[INTRO]\nINTRO\n[Dmaj7] [Em7] [F#m7] [Gmaj7] [Em7]\n\n[VERSE 1]\n[Dmaj7]Chestnuts [Em7]roasting on an [F#m7]open fire [Gmaj7][Em7]\n[Dmaj7]Jack  Frost [Am7]nipping [D7]at your  [Gmaj7]nose [Gm7]\n[Dmaj7]Yuletide carols [A/C#]being [Bm7]sung by a choir [Abm7][Db7]\nAnd [F#maj7]folks dressed up like Eski-[F#m7]mos\n\n[VERSE 2]\n[Em7]Every[Am7]body [Dmaj7]knows a [Em7]turkey and some [F#m7]mistletoe [Gmaj7] [Em7]\n[Dmaj7]Help to [Am7]make the [D7]season [Gmaj7]bright [Gm7]\n[Dmaj7]Tiny [A/C#]tots with their [Bm7]eyes all aglow [Abm7][Db7]\nWill [F#m7]find it [Bm7]hard to [Em7]sleep[A7]........to-[Dmaj7]night\n\n[CHORUS]\nThey know that [Am7]San-[D7]ta's on his [Gmaj7]way\nHe's loaded lots [Am7]of toys and [D7]goodies on his [Gmaj7]sleigh\nAnd every [Gm7]mother's child [C7]is gonna [Fmaj7]spy\nTo see if [E]reindeer really [Esus4]know how to [E break]fly..........\n\n[VERSE 3]\nAnd   [Dmaj7]so I'm [Em7]offering this  [F#m7]simple phrase [Gmaj7][Em7]\nTo [Dmaj7]kids from [Am7]one [D7]to [Gmaj7]92 [Gm7]\n[Dmaj7]-----Although it's been [A/C#]said many [Bm7]times, many [Abm7]ways \n[Db7]Merry [F#m7]Christmas [Bm7][Em7][A7]to [Dmaj7]you\n\n[INSTRUMENTAL]  \nDAVE SOLO\n[Dmaj7] [Em7] [F#m7] [Gmaj7] [Em7] [Dmaj7] [Am7] [D7] [Gmaj7] [Gm7]\n[Dmaj7] [A/C#] [Bm7] [Abm7] [-] [Db7] [F#m7] [Bm7] [Em7] [A7] [Dmaj7]\n\n[CHORUS]\nThey know that [Am7]San-[D7]ta's on his [Gmaj7]way\nHe's loaded lots [Am7]of toys and [D7]goodies on his [Gmaj7]sleigh\nAnd every [Gm7]mother's child [C7]is gonna [Fmaj7]spy\nTo see if [E]reindeer really [Esus4]know how to [E break]fly..........\n\n[VERSE 3]\nAnd   [Dmaj7]so I'm [Em7]offering this  [F#m7]simple phrase [Gmaj7][Em7]\nTo [Dmaj7]kids from [Am7]one [D7]to [Gmaj7]92 [Gm7]\n[Dmaj7]-----Although it's been [A/C#]said many [Bm7]times, many [Abm7]ways \n\n[OUTRO]\nOUTRO\n[Db7]Merry [F#m7]Christmas,    [Bm7][Em7]Merry [A7][F#m7]Christmas, [Bm7][Em7]Merry [A7][F#m7]Christmas [Bm7][Em7]\n[A7]To………… [Dmaj7] you"
+    },
+    {
+      "id": 7,
+      "title": "Sweet Caroline",
+      "artist": "Neil Diamond",
+      "key": "A",
+      "bpm": 68,
+      "capo": 0,
+      "note": "JH elec, KF acoustic"
     },
     {
       "id": 68,
