@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tree Spirals</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:12px 16px 40px;background:#111;color:#eee;font:16px system-ui,sans-serif}
+h1{font-size:20px;margin:4px 0}
+#info{color:#aaa;font-size:14px;min-height:20px}
+canvas{display:block;width:100%;height:44vh;margin:8px 0}
+button,select,input[type=text],input[type=number]{font:inherit;color:#eee;background:#2a2a2a;border:1px solid #444;border-radius:10px;padding:10px;min-height:44px}
+#fx{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+#fx button{font-size:13px;padding:4px}
+#fx button[aria-pressed=true]{background:#1f6f43;border-color:#3fbf7f}
+label.r{display:grid;grid-template-columns:90px 1fr;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:#3fbf7f}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+input[type=color]{width:52px;height:44px;padding:2px;background:#2a2a2a;border:1px solid #444;border-radius:10px}
+.main{background:#1f8f50;border-color:#3fbf7f;font-weight:600;flex:1}
+#name{flex:1;min-width:0}
+#msg{min-height:24px;margin:8px 0}
+.err{color:#ff9a8a}
+details{border-top:1px solid #333;margin-top:12px;padding-top:12px}
+input[type=number]{width:84px}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>Tree Spirals</h1>
+<div id="info">Looking for the tree…</div>
+<canvas id="cv"></canvas>
+<div id="fx"></div>
+<div class="row" id="cols">Colors <input type="color" id="k0" aria-label="Color 1"><input type="color" id="k1" aria-label="Color 2"><input type="color" id="k2" aria-label="Color 3"></div>
+<label class="r">Twist <input type="range" id="twist" min="0" max="5" step="0.25"></label>
+<label class="r" id="cntL">Count <input type="range" id="count" min="1" max="6" step="1"></label>
+<label class="r" id="widL">Width <input type="range" id="width" min="0.1" max="0.9" step="0.05"></label>
+<label class="r">Speed <input type="range" id="speed" min="1" max="10" step="1"></label>
+<div class="row"><label><input type="checkbox" id="rev"> Reverse motion</label><label><input type="checkbox" id="flip"> Flip spiral</label></div>
+<div class="row"><button class="main" id="play">Play on tree</button></div>
+<div class="row"><input type="text" id="name" maxlength="24" aria-label="Preset name"><button id="save">Save as preset</button></div>
+<div id="msg" role="status"></div>
+<details><summary>Tree layout</summary>
+<div class="row">Matrix <input type="number" id="w" min="1" max="320" aria-label="Matrix width"> × <input type="number" id="h" min="1" max="320" aria-label="Matrix height"></div>
+<div class="row"><label><input type="checkbox" id="side"> Strands run along the width</label></div>
+<div class="row"><label><input type="checkbox" id="down"> Tree top is at the matrix bottom</label></div>
+<div class="row"><button id="dl">Download GIF</button></div>
+</details>
+<script>
+"use strict";
+const $=i=>document.getElementById(i), IMAGE_FX=53, TAU=2*Math.PI;
+const mod=v=>v-Math.floor(v), clamp=v=>v<0?0:v>1?1:v;
+const mix=(a,b,f)=>[0,1,2].map(i=>a[i]+(b[i]-a[i])*f), dim=(c,f)=>c.map(v=>v*f), add=(a,b)=>a.map((v,i)=>Math.min(255,v+b[i]));
+const hue=h=>[0,4,2].map(o=>255*clamp(Math.abs(mod((h*6+o)/6)*6-3)-1));
+const rnd=n=>mod(Math.sin(n*127.1+11.7)*43758.5453);
+const WHITE=[255,255,255], OFF=[0,0,0];
+// brightness across a ribbon: q in turns, ribbon centred on whole numbers
+const ribbon=(q,w)=>{const d=Math.abs(mod(q+.5)-.5)*2/w;return d>=1?0:1-d*d};
+
+/* Each effect returns the color at: a = angle (0-1 around), h = height (0 top, 1 base), t = time (0-1, must loop).
+   p = settings, with p.tw = signed twist in turns and p.g = {W strands, H leds per strand}.
+   Anything multiplied by t must come out a whole number of repeats, or the loop will jump. */
+const FX={
+ candy:{n:'Candy Cane',c:['#ff0000','#ffffff','#00ff00'],twist:1.5,count:2,width:.6,f:64,
+  px(a,h,t,p){const n=p.count*2,q=(a+p.tw*h)*n+t*2,i=Math.floor(q),d=mod(q),w=p.width;
+   const e=d<w?Math.min(d,w-d):-Math.min(d-w,1-d),soft=Math.max(.04,n*Math.max(Math.abs(p.tw)/p.g.H,p.tw?0:1/p.g.W));
+   return mix(p.c[1],p.c[(i%2+2)%2?2:0],clamp(.5+e/soft))}},
+ rainbow:{n:'Rainbow',c:[],twist:1.5,count:1,width:.5,f:64,
+  px(a,h,t,p){const q=(a+p.tw*h)*p.count+t;return dim(hue(mod(q)),1-(1-p.width)*(.5+.5*Math.cos(q*3*TAU)))}},
+ comets:{n:'Comets',c:[],twist:2,count:5,width:.5,f:80,
+  px(a,h,t,p){const q=(a+p.tw*h)*p.count,i=((Math.round(q)%p.count)+p.count)%p.count,s=ribbon(q,Math.max(p.width,1.6*p.count/p.g.W));
+   if(!s)return OFF;const tail=.7,b=h-(1-mod(t+i*.618)*(1+tail));
+   if(b<0||b>tail)return OFF;const v=1-b/tail;return dim(mix(hue(i/p.count),WHITE,b<.05?.8:0),s*Math.pow(v,1.4))}},
+ helix:{n:'Double Helix',c:['#ff0000','#00ff00'],twist:1.5,count:1,width:.4,f:64,
+  px(a,h,t,p){const w=Math.max(p.width,1.6*p.count/p.g.W),x=ribbon((a+p.tw*h)*p.count+t,w),y=ribbon((a-p.tw*h)*p.count-t,w);
+   return mix(add(dim(p.c[0],x),dim(p.c[1],y)),WHITE,Math.min(x,y))}},
+ wrap:{n:'Wrap',c:['#ff0000','#00ff00','#ffffff'],twist:4,count:0,width:0,f:150,
+  px(a,h,t,p){const n=Math.max(1,Math.abs(p.tw)),lap=Math.floor(t*3),up=(1-h)*n,ang=p.tw<0?1-a:a,at=up+mod(ang-up),head=clamp(mod(t*3)/.85)*(n+1.4);
+   return at<head?mix(p.c[lap],WHITE,clamp(1-(head-at)/.35)):p.c[(lap+2)%3]}},
+ twister:{n:'Twister',c:[],twist:2,count:1,width:.5,f:120,
+  px(a,h,t,p){const q=(a+p.tw*Math.sin(t*TAU)*(h-.5))*p.count+t;return dim(hue(mod(q)),1-(1-p.width)*(.5+.5*Math.cos(q*2*TAU)))}},
+ garland:{n:'Garland',c:['#ffa030','#00a000'],twist:3,count:1,width:.3,f:96,
+  px(a,h,t,p,x,y){const r=rnd(x*57+y*131),tw=.5+.5*Math.sin((t*(2+Math.floor(r*3))+r)*TAU),s=ribbon((a+p.tw*h)*p.count+t,Math.max(p.width,1.6*p.count/p.g.W));
+   if(s>.5&&(x*2+y)%4==0)return dim(hue(rnd(x*7+y*3)),.35+.65*tw);
+   return mix(dim(p.c[1],.2+.3*tw),p.c[0],s)}},
+ snow:{n:'Snow Swirl',c:['#ffffff','#000830'],twist:1,count:3,width:.4,f:96,
+  px(a,h,t,p,x,y){let v=0;const lane=Math.round(mod(a+p.tw*h)*p.g.W)%p.g.W;
+   for(let i=0;i<p.count;i++){const s=rnd(lane*13+i*71),d=mod(t*(1+Math.floor(s*3))+rnd(lane*29+i*17)-h),l=.06+p.width*.15;if(d<l)v=Math.max(v,1-d/l)}
+   return mix(p.c[1],p.c[0],v*v)}}
+};
+let cur='candy',P={},grid={w:16,h:50},ready=false,frames=null,busy=false;
+
+function settings(){
+  const side=$('side').checked,W=side?grid.h:grid.w,H=side?grid.w:grid.h;
+  return {c:[0,1,2].map(i=>[1,3,5].map(o=>parseInt($('k'+i).value.substr(o,2),16))),tw:+$('twist').value*($('flip').checked?-1:1),
+    count:+$('count').value,width:+$('width').value,g:{W,H}};
+}
+// all frames in matrix order (row by row), as flat RGB arrays
+function render(){
+  const p=settings(),fx=FX[cur],{w,h}=grid,side=$('side').checked,down=$('down').checked,rev=$('rev').checked,out=[];
+  for(let f=0;f<fx.f;f++){
+    const t=rev?mod(1-f/fx.f):f/fx.f,b=new Uint8Array(w*h*3);
+    for(let my=0,o=0;my<h;my++)for(let mx=0;mx<w;mx++,o+=3){
+      const x=side?my:mx;let y=side?mx:my;if(down)y=p.g.H-1-y;
+      b.set(fx.px(x/p.g.W,p.g.H>1?y/(p.g.H-1):0,t,p,x,y).map(Math.round),o);
+    }
+    out.push(b);
+  }
+  return out;
+}
+const delay=()=>Math.round(12-+$('speed').value); // hundredths of a second per frame
+
+function lzw(px){ // GIF LZW, 8 bit
+  const out=[];let acc=0,bits=0,size=9,next=258,dict=new Map();
+  const put=c=>{acc|=c<<bits;bits+=size;while(bits>=8){out.push(acc&255);acc>>>=8;bits-=8}};
+  put(256);let cur=px[0];
+  for(let i=1;i<px.length;i++){
+    const k=cur<<8|px[i],hit=dict.get(k);
+    if(hit!==undefined){cur=hit;continue}
+    put(cur);
+    if(next<4096){dict.set(k,next);if(next++===1<<size)size++}
+    else{put(256);dict=new Map();next=258;size=9}
+    cur=px[i];
+  }
+  put(cur);put(257);if(bits)out.push(acc&255);
+  return out;
+}
+function gif(fr){
+  let map,levels=255; // fewer color steps until everything fits one 256 color palette
+  const q=v=>Math.round(Math.round(v*levels/255)*255/levels),key=(b,o)=>q(b[o])<<16|q(b[o+1])<<8|q(b[o+2]);
+  for(;;levels=Math.floor(levels*.8)){
+    map=new Map();
+    scan:for(const b of fr)for(let o=0;o<b.length;o+=3){const k=key(b,o);if(!map.has(k)){if(map.size>255)break scan;map.set(k,map.size)}}
+    if(fr.every(b=>{for(let o=0;o<b.length;o+=3)if(!map.has(key(b,o)))return false;return true}))break;
+  }
+  const {w,h}=grid,le=v=>[v&255,v>>8],pal=new Uint8Array(768);
+  for(const [k,i] of map)pal.set([k>>16,k>>8&255,k&255],i*3);
+  const parts=[new Uint8Array([71,73,70,56,57,97,...le(w),...le(h),0xF7,0,0]),pal,
+    new Uint8Array([0x21,0xFF,11,...[...'NETSCAPE2.0'].map(c=>c.charCodeAt(0)),3,1,0,0,0])];
+  for(const b of fr){
+    const ix=new Uint8Array(w*h);for(let i=0;i<ix.length;i++)ix[i]=map.get(key(b,i*3));
+    const d=lzw(ix),o=[0x21,0xF9,4,4,...le(delay()),0,0,0x2C,0,0,0,0,...le(w),...le(h),0,8];
+    for(let i=0;i<d.length;i+=255){const s=d.slice(i,i+255);o.push(s.length,...s)}
+    o.push(0);parts.push(new Uint8Array(o));
+  }
+  parts.push(new Uint8Array([0x3B]));
+  return new Blob(parts,{type:'image/gif'});
+}
+
+function say(m,err){$('msg').textContent=m;$('msg').className=err?'err':''}
+async function api(url,body){
+  const r=await fetch(url,body?{method:'POST',body:body instanceof FormData?body:JSON.stringify(body)}:{cache:'no-store'});
+  if(r.status==401)throw Error('WLED is locked with a PIN. Unlock it in Config, then try again.');
+  if(!r.ok)throw Error('WLED answered with error '+r.status);
+  return r;
+}
+async function show(file){ // file: function(currently playing name) -> name to use
+  const s=await (await api('/json/state')).json(),id=s.mainseg>=0?s.mainseg:0,seg=s.seg.find(x=>x.id==id)||s.seg[0];
+  const name=file(seg.n),blob=gif(render()),info=await (await api('/json/info')).json();
+  const free=(info.fs.t-info.fs.u)*1000;
+  if(blob.size+20000>free)throw Error('Not enough space on the tree: needs '+Math.ceil(blob.size/1000)+' kB, '+Math.floor(free/1000)+' kB free. Delete old tree_*.gif files at /edit.');
+  const fd=new FormData();fd.append('data',blob,'/'+name);
+  await api('/upload',fd);
+  await api('/json/state',{on:true,seg:{id:seg.id,on:true,frz:false,fx:IMAGE_FX,sx:128,ix:0,n:name}});
+}
+async function run(btn,fn){
+  if(busy)return;busy=true;btn.disabled=true;say('Sending…');
+  try{say(await fn())}catch(e){say(e.message||String(e),true)}
+  busy=false;btn.disabled=false;
+}
+$('play').onclick=e=>run(e.target,async()=>{
+  // two files in turn: WLED only reloads a GIF when its name changes
+  await show(n=>n=='tree_play1.gif'?'tree_play2.gif':'tree_play1.gif');return 'Playing '+FX[cur].n;
+});
+$('save').onclick=e=>run(e.target,async()=>{
+  const label=$('name').value.trim()||FX[cur].n,pre=await (await api('/presets.json')).json();
+  let id=1;while(pre[id]&&id<250)id++;
+  if(pre[id])throw Error('No free preset slots.');
+  await show(()=>'tree_p'+id+'.gif');
+  await new Promise(r=>setTimeout(r,500));
+  await api('/json/state',{psave:id,n:label,ib:true,sb:true});
+  return 'Saved as preset '+id+': '+label;
+});
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(gif(render()));a.download='tree_'+cur+'.gif';a.click()};
+
+function pick(k){
+  cur=k;const f=FX[k];
+  for(const b of $('fx').children)b.setAttribute('aria-pressed',b.dataset.k==k);
+  for(let i=0;i<3;i++){$('k'+i).hidden=!f.c[i];if(f.c[i])$('k'+i).value=f.c[i]}
+  $('cols').hidden=!f.c.length;$('twist').value=f.twist;$('count').value=f.count;$('width').value=f.width;
+  $('cntL').hidden=$('widL').hidden=!f.count;$('name').value='Tree '+f.n;frames=null;
+}
+for(const k in FX){const b=document.createElement('button');b.textContent=FX[k].n;b.dataset.k=k;b.onclick=()=>pick(k);$('fx').append(b)}
+for(const i of ['k0','k1','k2','twist','count','width','rev','flip','side','down'])$(i).oninput=()=>frames=null;
+for(const i of ['w','h'])$(i).oninput=()=>{const v=Math.floor(+$(i).value);if(v>=1&&v<=320){grid[i]=v;frames=null}};
+$('speed').value=5;
+
+const cv=$('cv'),cx=cv.getContext('2d');
+function draw(now){
+  requestAnimationFrame(draw);
+  if(!frames)frames=render();
+  const r=devicePixelRatio||1,cw=cv.clientWidth*r,ch=cv.clientHeight*r;
+  if(cv.width!=cw||cv.height!=ch){cv.width=cw;cv.height=ch}
+  const fr=frames[Math.floor(now/(delay()*10))%frames.length],side=$('side').checked,down=$('down').checked,{w,h}=grid,W=side?h:w,H=side?w:h;
+  cx.clearRect(0,0,cw,ch);const R=Math.min(cw*.42,ch*.4),dot=Math.max(1.5*r,Math.min(4*r,ch/H*.45));
+  for(let x=0;x<W;x++){
+    const a=(x/W)*TAU,z=Math.cos(a);if(z<-.05)continue;
+    for(let y=0;y<H;y++){
+      const v=H>1?y/(H-1):0,q=R*(.05+.95*v),yy=down?H-1-y:y,o=(side?x*w+yy:yy*w+x)*3;
+      cx.fillStyle=`rgb(${fr[o]},${fr[o+1]},${fr[o+2]})`;
+      cx.beginPath();cx.arc(cw/2+q*Math.sin(a),ch*.03+ch*.85*v+q*.18*z,dot,0,TAU);cx.fill();
+    }
+  }
+}
+(async()=>{
+  try{
+    const i=await (await api('/json/info')).json(),m=i.leds.matrix;
+    if(m){grid={w:m.w,h:m.h};$('info').textContent=`${i.name}: ${m.w} × ${m.h} matrix`}
+    else $('info').textContent=i.name+' has no 2D matrix. Set it up in Config > 2D Configuration first.';
+    $('side').checked=grid.w>grid.h;
+  }catch(e){$('info').textContent='Preview only. To control the tree, open this page from the tree itself.';$('play').disabled=$('save').disabled=true}
+  $('w').value=grid.w;$('h').value=grid.h;pick('candy');
+})();
+pick('candy');requestAnimationFrame(draw);
+</script></body></html>

@@ -1,0 +1,13 @@
+# Tree spirals for WLED
+
+`tree.htm` is a page that runs on the tree's own WLED controller. No custom firmware is needed.
+It draws spiral animations to fit the 2D matrix, uploads them as GIFs and plays them with WLED's
+built-in **Image** effect. Made for WLED 16.0.1 on an ESP32 with a 2D matrix set up.
+
+1. Open `http://<tree address>/edit`, and upload `tree.htm`.
+2. Open `http://<tree address>/tree.htm`.
+3. Pick an effect, adjust it, then **Play on tree** or **Save as preset**.
+
+- Spiral lies on its side or runs upside down: change the settings under **Tree layout**.
+- Each preset has its own `tree_p<number>.gif`. Deleting a preset in WLED leaves the file; remove it at `/edit`.
+- Opened anywhere other than the tree, the page is a preview only.
