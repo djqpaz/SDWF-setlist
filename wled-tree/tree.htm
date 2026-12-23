@@ -29,6 +29,7 @@ input[type=number]{width:84px}
 <canvas id="cv"></canvas>
 <div id="fx"></div>
 <div class="row" id="cols">Colors <input type="color" id="k0" aria-label="Color 1"><input type="color" id="k1" aria-label="Color 2"><input type="color" id="k2" aria-label="Color 3"></div>
+<div class="row" id="starL">Star <input type="color" id="ks" value="#ffc020" aria-label="Star color"></div>
 <label class="r">Twist <input type="range" id="twist" min="0" max="5" step="0.25"></label>
 <label class="r" id="cntL">Count <input type="range" id="count" min="1" max="6" step="1"></label>
 <label class="r" id="widL">Width <input type="range" id="width" min="0.1" max="0.9" step="0.05"></label>
@@ -39,6 +40,8 @@ input[type=number]{width:84px}
 <div id="msg" role="status"></div>
 <details><summary>Tree layout</summary>
 <div class="row">Matrix <input type="number" id="w" min="1" max="320" aria-label="Matrix width"> × <input type="number" id="h" min="1" max="320" aria-label="Matrix height"></div>
+<div class="row">Trees side by side <input type="number" id="trees" min="1" max="16" value="1"></div>
+<div class="row"><label><input type="checkbox" id="star"> Top row is the star</label></div>
 <div class="row"><label><input type="checkbox" id="side"> Strands run along the width</label></div>
 <div class="row"><label><input type="checkbox" id="down"> Tree top is at the matrix bottom</label></div>
 <div class="row"><button id="dl">Download GIF</button></div>
@@ -88,8 +91,9 @@ const FX={
 let cur='candy',P={},grid={w:16,h:50},ready=false,frames=null,busy=false;
 
 function settings(){
-  const side=$('side').checked,W=side?grid.h:grid.w,H=side?grid.w:grid.h;
-  return {c:[0,1,2].map(i=>[1,3,5].map(o=>parseInt($('k'+i).value.substr(o,2),16))),tw:+$('twist').value*($('flip').checked?-1:1),
+  const side=$('side').checked,star=$('star').checked?1:0,rgb=i=>[1,3,5].map(o=>parseInt($(i).value.substr(o,2),16));
+  const W=Math.max(1,Math.floor((side?grid.h:grid.w)/(+$('trees').value||1))),H=Math.max(1,(side?grid.w:grid.h)-star);
+  return {star,sc:rgb('ks'),c:['k0','k1','k2'].map(rgb),tw:+$('twist').value*($('flip').checked?-1:1),
     count:+$('count').value,width:+$('width').value,g:{W,H}};
 }
 // all frames in matrix order (row by row), as flat RGB arrays
@@ -98,8 +102,10 @@ function render(){
   for(let f=0;f<fx.f;f++){
     const t=rev?mod(1-f/fx.f):f/fx.f,b=new Uint8Array(w*h*3);
     for(let my=0,o=0;my<h;my++)for(let mx=0;mx<w;mx++,o+=3){
-      const x=side?my:mx;let y=side?mx:my;if(down)y=p.g.H-1-y;
-      b.set(fx.px(x/p.g.W,p.g.H>1?y/(p.g.H-1):0,t,p,x,y).map(Math.round),o);
+      const x=(side?my:mx)%p.g.W;let y=side?mx:my; // every tree shows the same picture
+      if(down)y=p.g.H+p.star-1-y;
+      y-=p.star; // row -1 is the star
+      b.set((y<0?dim(p.sc,.8+.2*Math.cos(t*TAU)):fx.px(x/p.g.W,p.g.H>1?y/(p.g.H-1):0,t,p,x,y)).map(Math.round),o);
     }
     out.push(b);
   }
@@ -188,7 +194,7 @@ function pick(k){
   $('cntL').hidden=$('widL').hidden=!f.count;$('name').value='Tree '+f.n;frames=null;
 }
 for(const k in FX){const b=document.createElement('button');b.textContent=FX[k].n;b.dataset.k=k;b.onclick=()=>pick(k);$('fx').append(b)}
-for(const i of ['k0','k1','k2','twist','count','width','rev','flip','side','down'])$(i).oninput=()=>frames=null;
+for(const i of ['ks','trees','star','k0','k1','k2','twist','count','width','rev','flip','side','down'])$(i).oninput=()=>frames=null;
 for(const i of ['w','h'])$(i).oninput=()=>{const v=Math.floor(+$(i).value);if(v>=1&&v<=320){grid[i]=v;frames=null}};
 $('speed').value=5;
 
@@ -198,14 +204,17 @@ function draw(now){
   if(!frames)frames=render();
   const r=devicePixelRatio||1,cw=cv.clientWidth*r,ch=cv.clientHeight*r;
   if(cv.width!=cw||cv.height!=ch){cv.width=cw;cv.height=ch}
-  const fr=frames[Math.floor(now/(delay()*10))%frames.length],side=$('side').checked,down=$('down').checked,{w,h}=grid,W=side?h:w,H=side?w:h;
-  cx.clearRect(0,0,cw,ch);const R=Math.min(cw*.42,ch*.4),dot=Math.max(1.5*r,Math.min(4*r,ch/H*.45));
+  const fr=frames[Math.floor(now/(delay()*10))%frames.length],side=$('side').checked,down=$('down').checked,{w,h}=grid,{star,g:{W,H}}=settings();
+  $('starL').hidden=!star;
+  cx.clearRect(0,0,cw,ch);const px=(x,y)=>{const o=(side?x*w+y:y*w+x)*3;return `rgb(${fr[o]},${fr[o+1]},${fr[o+2]})`};
+  if(star){cx.fillStyle=px(0,down?H:0);cx.beginPath();for(let i=0;i<10;i++){const q=ch*(i%2?.018:.042),a=i*TAU/10;cx.lineTo(cw/2+q*Math.sin(a),ch*.045-q*Math.cos(a))}cx.fill()}
+  const R=Math.min(cw*.42,ch*.4),dot=Math.max(1.5*r,Math.min(4*r,ch/H*.45));
   for(let x=0;x<W;x++){
     const a=(x/W)*TAU,z=Math.cos(a);if(z<-.05)continue;
     for(let y=0;y<H;y++){
-      const v=H>1?y/(H-1):0,q=R*(.05+.95*v),yy=down?H-1-y:y,o=(side?x*w+yy:yy*w+x)*3;
-      cx.fillStyle=`rgb(${fr[o]},${fr[o+1]},${fr[o+2]})`;
-      cx.beginPath();cx.arc(cw/2+q*Math.sin(a),ch*.03+ch*.85*v+q*.18*z,dot,0,TAU);cx.fill();
+      const v=H>1?y/(H-1):0,q=R*(.05+.95*v),yy=down?H-1-y:y+star;
+      cx.fillStyle=px(x,yy);
+      cx.beginPath();cx.arc(cw/2+q*Math.sin(a),ch*(star?.09:.03)+ch*.79*v+q*.18*z,dot,0,TAU);cx.fill();
     }
   }
 }
@@ -214,7 +223,9 @@ function draw(now){
     const i=await (await api('/json/info')).json(),m=i.leds.matrix;
     if(m){grid={w:m.w,h:m.h};$('info').textContent=`${i.name}: ${m.w} × ${m.h} matrix`}
     else $('info').textContent=i.name+' has no 2D matrix. Set it up in Config > 2D Configuration first.';
-    $('side').checked=grid.w>grid.h;
+    // three 15 strand trees next to each other, star LEDs in the row above
+    if(grid.w==45){$('trees').value=3;$('star').checked=grid.h==24}
+    else $('side').checked=grid.w>grid.h;
   }catch(e){$('info').textContent='Preview only. To control the tree, open this page from the tree itself.';$('play').disabled=$('save').disabled=true}
   $('w').value=grid.w;$('h').value=grid.h;pick('candy');
 })();
