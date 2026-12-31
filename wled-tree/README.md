@@ -8,6 +8,9 @@ built-in **Image** effect. Made for WLED 16.0.1 on an ESP32 with a 2D matrix set
 2. Open `http://<tree address>/tree.htm`.
 3. Pick an effect, adjust it, then **Play on tree** or **Save as preset**.
 
+After a WLED reset: set the LED outputs again, upload `tree.htm`, then use **Set up after a WLED reset** on
+the page. It restores the 2D matrix and saves all effects as presets, with default settings.
+
 - Spiral lies on its side or runs upside down: change the settings under **Tree layout**.
 - Several trees on one controller: put them side by side in the matrix and set **Trees side by side**.
   With **Top row is the star**, the first matrix row gets its own color instead of the pattern.

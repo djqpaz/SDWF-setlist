@@ -46,6 +46,10 @@ input[type=number]{width:84px}
 <div class="row"><label><input type="checkbox" id="down"> Tree top is at the matrix bottom</label></div>
 <div class="row"><button id="dl">Download GIF</button></div>
 </details>
+<details><summary>Set up after a WLED reset</summary>
+<p>For three trees of 15 strands × 23 LEDs plus a 10 LED star each. Sets the 2D matrix and saves every effect as a preset. Presets with the same names are replaced, others are kept.</p>
+<div class="row"><button class="main" id="all">Set up trees and presets</button></div>
+</details>
 <script>
 "use strict";
 const $=i=>document.getElementById(i), IMAGE_FX=53, TAU=2*Math.PI;
@@ -157,11 +161,13 @@ async function api(url,body){
   if(!r.ok)throw Error('WLED answered with error '+r.status);
   return r;
 }
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function show(file){ // file: function(currently playing name) -> name to use
   const s=await (await api('/json/state')).json(),id=s.mainseg>=0?s.mainseg:0,seg=s.seg.find(x=>x.id==id)||s.seg[0];
   const name=file(seg.n),blob=gif(render()),info=await (await api('/json/info')).json();
   const free=(info.fs.t-info.fs.u)*1000;
   if(blob.size+20000>free)throw Error('Not enough space on the tree: needs '+Math.ceil(blob.size/1000)+' kB, '+Math.floor(free/1000)+' kB free. Delete old tree_*.gif files at /edit.');
+  if(seg.n==name){await api('/json/state',{tt:0,seg:{id:seg.id,fx:0,n:''}});await pause(700)} // never overwrite the file being played
   const fd=new FormData();fd.append('data',blob,'/'+name);
   await api('/upload',fd);
   await api('/json/state',{on:true,seg:{id:seg.id,on:true,frz:false,fx:IMAGE_FX,sx:128,ix:0,n:name}});
@@ -175,14 +181,44 @@ $('play').onclick=e=>run(e.target,async()=>{
   // two files in turn: WLED only reloads a GIF when its name changes
   await show(n=>n=='tree_play1.gif'?'tree_play2.gif':'tree_play1.gif');return 'Playing '+FX[cur].n;
 });
-$('save').onclick=e=>run(e.target,async()=>{
-  const label=$('name').value.trim()||FX[cur].n,pre=await (await api('/presets.json')).json();
-  let id=1;while(pre[id]&&id<250)id++;
-  if(pre[id])throw Error('No free preset slots.');
+const presets=async()=>(await api('/presets.json')).json();
+async function savePreset(label,replace){
+  const pre=await presets();
+  let id=replace?+Object.keys(pre).find(k=>k>0&&pre[k].n==label)||0:0;
+  if(!id){id=1;while(pre[id]&&id<250)id++;if(pre[id])throw Error('No free preset slots.')}
   await show(()=>'tree_p'+id+'.gif');
-  await new Promise(r=>setTimeout(r,500));
+  await pause(500);
   await api('/json/state',{psave:id,n:label,ib:true,sb:true});
-  return 'Saved as preset '+id+': '+label;
+  return id;
+}
+$('save').onclick=e=>run(e.target,async()=>{
+  const label=$('name').value.trim()||FX[cur].n;
+  return 'Saved as preset '+await savePreset(label)+': '+label;
+});
+// 6 panels: each tree (15 x 23, strands start at the top) followed by its star in the row above
+const PANELS=[0,15,30].flatMap(x=>[{B:0,R:0,V:1,X:x,Y:1,W:15,H:23},{B:0,R:0,V:0,X:x+3,Y:0,W:10,H:1}]);
+$('all').onclick=e=>run(e.target,async()=>{
+  const info=async()=>(await api('/json/info')).json(),is=i=>i.leds.matrix&&i.leds.matrix.w==45&&i.leds.matrix.h==24;
+  let i=await info();
+  if(i.leds.count<710)throw Error('WLED only has '+i.leds.count+' LEDs set up. In Config > LED Preferences add one output of 355 LEDs per tree, then try again.');
+  if(!is(i)){
+    const f=new URLSearchParams({SOMP:1,MPC:PANELS.length});
+    PANELS.forEach((p,n)=>{for(const k in p)f.set('P'+n+k,p[k])});
+    const q=await fetch('/settings/2D',{method:'POST',body:f});if(!q.ok)throw Error('WLED refused the 2D setup (error '+q.status+').');
+    for(let n=0;n<8&&!is(i);n++){await pause(1500);i=await info()}
+    if(!is(i))throw Error('The 2D setup did not take effect. Restart WLED and try again.');
+  }
+  layout(i);
+  const jobs=[...Object.keys(FX).map(k=>[k,'Tree '+FX[k].n]),['twister','Tree Twister flip',true]];
+  for(const [n,[k,label,flip]] of jobs.entries()){
+    say(`Saving ${n+1} of ${jobs.length}: ${label}`);
+    pick(k);$('flip').checked=!!flip;$('rev').checked=false;
+    await savePreset(label,true);await pause(1500);
+  }
+  $('flip').checked=false;frames=null;
+  const names=Object.values(await presets()).map(p=>p.n),lost=jobs.filter(j=>!names.includes(j[1]));
+  if(lost.length)throw Error('Not saved: '+lost.map(j=>j[1]).join(', ')+'. Try again.');
+  return 'Done. '+jobs.length+' presets saved.';
 });
 $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(gif(render()));a.download='tree_'+cur+'.gif';a.click()};
 
@@ -218,15 +254,19 @@ function draw(now){
     }
   }
 }
+function layout(i){
+  const m=i.leds.matrix;
+  if(m){grid={w:m.w,h:m.h};$('info').textContent=`${i.name}: ${m.w} × ${m.h} matrix`}
+  else $('info').textContent=i.name+' has no 2D matrix yet. Use "Set up after a WLED reset" below.';
+  // three 15 strand trees next to each other, star LEDs in the row above
+  if(grid.w==45){$('trees').value=3;$('star').checked=grid.h==24;$('side').checked=false}
+  else $('side').checked=grid.w>grid.h;
+  $('w').value=grid.w;$('h').value=grid.h;frames=null;
+}
 (async()=>{
   try{
-    const i=await (await api('/json/info')).json(),m=i.leds.matrix;
-    if(m){grid={w:m.w,h:m.h};$('info').textContent=`${i.name}: ${m.w} × ${m.h} matrix`}
-    else $('info').textContent=i.name+' has no 2D matrix. Set it up in Config > 2D Configuration first.';
-    // three 15 strand trees next to each other, star LEDs in the row above
-    if(grid.w==45){$('trees').value=3;$('star').checked=grid.h==24}
-    else $('side').checked=grid.w>grid.h;
-  }catch(e){$('info').textContent='Preview only. To control the tree, open this page from the tree itself.';$('play').disabled=$('save').disabled=true}
+    layout(await (await api('/json/info')).json());
+  }catch(e){$('info').textContent='Preview only. To control the tree, open this page from the tree itself.';$('play').disabled=$('save').disabled=$('all').disabled=true}
   $('w').value=grid.w;$('h').value=grid.h;pick('candy');
 })();
 pick('candy');requestAnimationFrame(draw);
