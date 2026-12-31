@@ -212,7 +212,7 @@ $('all').onclick=e=>run(e.target,async()=>{
     if(!is(i))throw Error('The 2D setup did not take effect. Restart WLED and try again.');
   }
   layout(i);
-  const jobs=[...Object.keys(FX).map(k=>[k,'Spiral '+FX[k].n]),['twister','Spiral Twister flip',true]];
+  const jobs=[...Object.keys(FX).map(k=>[k,'Tree '+FX[k].n]),['twister','Tree Twister flip',true]];
   for(const [n,[k,label,flip]] of jobs.entries()){
     say(`Saving ${n+1} of ${jobs.length}: ${label}`);
     pick(k);$('flip').checked=!!flip;$('rev').checked=false;
@@ -230,7 +230,7 @@ function pick(k){
   for(const b of $('fx').children)b.setAttribute('aria-pressed',b.dataset.k==k);
   for(let i=0;i<3;i++){$('k'+i).hidden=!f.c[i];if(f.c[i])$('k'+i).value=f.c[i]}
   $('cols').hidden=!f.c.length;$('twist').value=f.twist;$('count').value=f.count;$('width').value=f.width;
-  $('cntL').hidden=$('widL').hidden=!f.count;$('name').value='Spiral '+f.n;frames=null;
+  $('cntL').hidden=$('widL').hidden=!f.count;$('name').value='Tree '+f.n;frames=null;
 }
 for(const k in FX){const b=document.createElement('button');b.textContent=FX[k].n;b.dataset.k=k;b.onclick=()=>pick(k);$('fx').append(b)}
 for(const i of ['ks','trees','star','k0','k1','k2','twist','count','width','rev','flip','side','down'])$(i).oninput=()=>frames=null;
