@@ -14,5 +14,5 @@ the page. It restores the 2D matrix and saves all effects as presets, with defau
 - Spiral lies on its side or runs upside down: change the settings under **Tree layout**.
 - Several trees on one controller: put them side by side in the matrix and set **Trees side by side**.
   With **Top row is the star**, the first matrix row gets its own color instead of the pattern.
-- Each preset has its own `tree_p<number>.gif`. Deleting a preset in WLED leaves the file; remove it at `/edit`.
+- Each preset has its own `tree_p<number>.gif`. Files that no preset uses are deleted the next time you play or save.
 - Opened anywhere other than the tree, the page is a preview only.

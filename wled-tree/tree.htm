@@ -162,11 +162,20 @@ async function api(url,body){
   return r;
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const files=async()=>(await api('/edit?list=/')).json();
+// names of all GIFs that any preset uses
+const used=async()=>new Set(Object.values(await presets()).flatMap(p=>[p.seg||[]].flat().map(x=>x.n)));
+async function cleanup(keep){ // delete this page's own GIFs that are neither in a preset nor playing
+  const u=await used();
+  for(const f of await files()){const n=f.name.replace(/^\//,'');if(/^tree_p(lay)?\d+\.gif$/.test(n)&&!u.has(n)&&!keep.includes(n))await api('/edit?func=delete&path=/'+n)}
+}
 async function show(file){ // file: function(currently playing name) -> name to use
   const s=await (await api('/json/state')).json(),id=$('star').checked?0:s.mainseg>=0?s.mainseg:0,seg=s.seg.find(x=>x.id==id)||s.seg[0];
-  const name=file(seg.n),blob=gif(render()),info=await (await api('/json/info')).json();
+  const name=await file(seg.n),blob=gif(render());
+  await cleanup(s.seg.map(x=>x.n));
+  const info=await (await api('/json/info')).json();
   const free=(info.fs.t-info.fs.u)*1000;
-  if(blob.size+20000>free)throw Error('Not enough space on the tree: needs '+Math.ceil(blob.size/1000)+' kB, '+Math.floor(free/1000)+' kB free. Delete old tree_*.gif files at /edit.');
+  if(blob.size+60000>free)throw Error('Not enough space on the tree: needs '+Math.ceil(blob.size/1000+60)+' kB, '+Math.floor(free/1000)+' kB free. Delete a tree preset you no longer need in WLED, then try again.');
   if(seg.n==name){await api('/json/state',{tt:0,seg:{id:seg.id,fx:0,n:''}});await pause(700)} // never overwrite the file being played
   const fd=new FormData();fd.append('data',blob,'/'+name);
   await api('/upload',fd);
@@ -181,8 +190,8 @@ async function run(btn,fn){
   busy=false;btn.disabled=false;
 }
 $('play').onclick=e=>run(e.target,async()=>{
-  // two files in turn: WLED only reloads a GIF when its name changes
-  await show(n=>n=='tree_play1.gif'?'tree_play2.gif':'tree_play1.gif');return 'Playing '+FX[cur].n;
+  // a new name each time, because WLED only reloads a GIF when its name changes. Never one that a preset uses.
+  await show(async n=>{const u=await used();let i=1;while(u.has('tree_play'+i+'.gif')||n=='tree_play'+i+'.gif')i++;return 'tree_play'+i+'.gif'});return 'Playing '+FX[cur].n;
 });
 const presets=async()=>(await api('/presets.json')).json();
 async function savePreset(label,replace){
@@ -192,7 +201,8 @@ async function savePreset(label,replace){
   await show(()=>'tree_p'+id+'.gif');
   await pause(500);
   await api('/json/state',{psave:id,n:label,ib:true,sb:true});
-  return id;
+  for(let n=0;n<6;n++){await pause(700);const p=(await presets())[id];if(p&&p.n==label&&[p.seg||[]].flat().some(x=>x.n=='tree_p'+id+'.gif'))return id}
+  throw Error('WLED did not save the preset "'+label+'". Try again.');
 }
 $('save').onclick=e=>run(e.target,async()=>{
   const label=$('name').value.trim()||FX[cur].n;
@@ -216,7 +226,7 @@ $('all').onclick=e=>run(e.target,async()=>{
   for(const [n,[k,label,flip]] of jobs.entries()){
     say(`Saving ${n+1} of ${jobs.length}: ${label}`);
     pick(k);$('flip').checked=!!flip;$('rev').checked=false;
-    await savePreset(label,true);await pause(1500);
+    await savePreset(label,true);
   }
   $('flip').checked=false;frames=null;
   const names=Object.values(await presets()).map(p=>p.n),lost=jobs.filter(j=>!names.includes(j[1]));
